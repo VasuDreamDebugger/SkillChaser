@@ -1,4 +1,4 @@
-# SkillChaser (AuralisLMS)
+# SkillChaser 
 
 A modern learning-management prototype combining an interactive React frontend with a Node.js API backend. SkillChaser demonstrates a polished learner + educator experience, including fast Tailwind-based UI, custom animated loading states, and interactive branding (animated "SkillChaser" title and runner). The project is intended as a deployable full-stack demo and starting point for online course platforms.
 
