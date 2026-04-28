@@ -56,6 +56,45 @@ export const addCourse = async (req, res) => {
   }
 };
 
+// Update existing course
+export const updateCourse = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { courseData } = req.body;
+    const imageFile = req.file;
+    const auth = req.auth();
+    const { userId } = auth;
+
+    const course = await Course.findById(id);
+    if (!course) {
+      return res.json({ success: false, message: "Course not found" });
+    }
+
+    if (course.educator !== userId) {
+      return res.json({ success: false, message: "Unauthorized to update this course" });
+    }
+
+    const parsedCourseData = await JSON.parse(courseData);
+    
+    course.courseTitle = parsedCourseData.courseTitle || course.courseTitle;
+    course.courseDescription = parsedCourseData.courseDescription || course.courseDescription;
+    course.coursePrice = parsedCourseData.coursePrice !== undefined ? parsedCourseData.coursePrice : course.coursePrice;
+    course.discount = parsedCourseData.discount !== undefined ? parsedCourseData.discount : course.discount;
+    course.courseContent = parsedCourseData.courseContent || course.courseContent;
+
+    if (imageFile) {
+      const imageUpload = await cloudinary.uploader.upload(imageFile.path);
+      course.courseThumbnail = imageUpload.secure_url;
+    }
+
+    await course.save();
+
+    return res.json({ success: true, message: "Course Updated Successfully" });
+  } catch (error) {
+    res.json({ success: false, message: error.message });
+  }
+};
+
 //get Educator Courses
 export const getEducatorCourses = async (req, res) => {
   try {

@@ -29,6 +29,7 @@ const CourseDetails = () => {
   const [playerData, setPlayerData] = useState(null);
 
   const navigate = useNavigate();
+
   const {
     allCourses,
     currency,
@@ -40,6 +41,7 @@ const CourseDetails = () => {
     userData,
     getToken,
   } = useContext(AppContext);
+
   const [rating, setRating] = useState(null);
 
   const fetchCourseData = async () => {
@@ -196,7 +198,7 @@ const CourseDetails = () => {
                     className="flex items-center justify-between px-4 py-3 cursor-pointer select-none "
                     onClick={() => toggleSection(index)}
                   >
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2" >
                       <img
                         src={assets.down_arrow_icon}
                         alt="arrow"

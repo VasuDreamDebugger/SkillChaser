@@ -3,6 +3,7 @@ import { AppContext } from "../../context/AppContext";
 import { MyCoursesLoading } from "../../components/Student/LoadingEffects";
 import axios from "axios";
 import toast from "react-hot-toast";
+import { Link } from "react-router-dom";
 
 const MyCourses = () => {
   const [courses, setCourses] = useState(null);
@@ -33,10 +34,10 @@ const MyCourses = () => {
   }, [isEducator]);
 
   return courses ? (
-    <div className="h-screen flex flex-col items-start justify-between md:p-8 md:pb-0 p-4 pt-8 pb-0">
+    <div className="h-screen flex flex-col items-start justify-between md:p-8 md:pb-0 p-4 pt-8 pb-0 overflow-y-auto">
       <div className="w-full">
         <h2 className="pb-4 text-lg font-medium">My Courses</h2>
-        <div className="flex flex-col items-center max-w-4xl w-full overflow-hidden rounded-md bg-white border border-gray-500/20">
+        <div className="flex flex-col items-center max-w-5xl w-full overflow-hidden rounded-md bg-white border border-gray-500/20">
           <table className="md:table-auto table-fixed w-full overflow-hidden">
             <thead className="text-gray-900 border-b border-gray-500/20 text-sm text-left">
               <tr>
@@ -48,6 +49,7 @@ const MyCourses = () => {
                 <th className="px-4 py-3 font-semibold truncate">
                   Published On
                 </th>
+                <th className="px-4 py-3 font-semibold truncate">Actions</th>
               </tr>
             </thead>
             <tbody className="text-sm text-gray-500">
@@ -76,6 +78,20 @@ const MyCourses = () => {
                   </td>
                   <td className="px-4 py-3">
                     {new Date(course.createdAt).toLocaleDateString()}
+                  </td>
+                  <td className="px-4 py-3 flex space-x-2">
+                    <Link
+                      to={`/educator/course/${course._id}/edit`}
+                      className="bg-blue-500 text-white px-3 py-1 rounded cursor-pointer hover:bg-blue-600 transition"
+                    >
+                      Edit
+                    </Link>
+                    <Link
+                      to={`/course/${course._id}`}
+                      className="bg-gray-200 text-gray-800 px-3 py-1 rounded cursor-pointer hover:bg-gray-300 transition"
+                    >
+                      View
+                    </Link>
                   </td>
                 </tr>
               ))}

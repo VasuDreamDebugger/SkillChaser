@@ -112,6 +112,7 @@ const CoursesList = () => {
           </form>
         </div>
       </div>
+      
       {courseInput && (
         <div className="inline-flex items-center gap-4 px-3 ml-20 py-2 border rounded mt-8 text-gray-700">
           <p>{courseInput}</p>
@@ -124,7 +125,7 @@ const CoursesList = () => {
         </div>
       )}
 
-      <div className="grid sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 my-20 gap-5 px-2 md:px-20">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 my-20 gap-6 px-2 md:px-20">
         {loading
           ? Array.from({ length: 6 }).map((_, index) => (
               <SkeletonCard key={index} />

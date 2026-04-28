@@ -14,7 +14,7 @@ const CoursesSection = () => {
         Discover our top-rated courses across various categories.From coding and
         design to Business Development
       </p>
-      <div className="grid md:grid-cols-4 sm:grid-cols-2 px-4 md:px-20 md:mt-10 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 px-4 md:px-20 md:mt-10 mt-6 gap-6">
         {allCourses.slice(0, 4).map((course, index) => (
           <CourseCard key={index} course={course} />
         ))}

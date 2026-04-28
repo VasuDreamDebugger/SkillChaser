@@ -3,7 +3,7 @@ import { AppContext } from "../../context/AppContext";
 import { useParams } from "react-router-dom";
 import { assets } from "../../assets/assets";
 import humanizeDuration from "humanize-duration";
-import YouTube from "react-youtube";
+
 import Footer from "../../components/Student/Footer";
 import Rating from "../../components/Student/Rating";
 import { toast } from "react-hot-toast";
@@ -287,15 +287,15 @@ const Player = () => {
                 }
 
                 return (
-                  <YouTube
-                    videoId={videoId}
-                    opts={{
-                      playerVars: {
-                        autoplay: 1,
-                      },
-                    }}
-                    iframeClassName="w-full aspect-video"
-                  />
+                  <iframe
+                    className="w-full aspect-video rounded"
+                    src={`https://www.youtube.com/embed/${videoId}?autoplay=1`}
+                    title="YouTube video player"
+                    frameBorder="0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                    loading="lazy"
+                  ></iframe>
                 );
               })()}
               <div className="flex justify-between items-center mt-2">

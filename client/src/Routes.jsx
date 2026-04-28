@@ -9,6 +9,7 @@ import Educator from "./pages/Educator/Educator";
 import Dashboard from "./pages/Educator/Dashboard";
 import AddCourse from "./pages/Educator/AddCourse";
 import MyCourses from "./pages/Educator/MyCourses";
+import EditCourse from "./pages/Educator/EditCourse";
 import StudentsEnrolled from "./pages/Educator/StudentsEnrolled";
 const AllRoutes = () => (
   <Routes>
@@ -23,6 +24,7 @@ const AllRoutes = () => (
       <Route path="" element={<Dashboard />} />
       <Route path="add-course" element={<AddCourse />} />
       <Route path="my-courses" element={<MyCourses />} />
+      <Route path="course/:id/edit" element={<EditCourse />} />
       <Route path="student-enrolled" element={<StudentsEnrolled />} />
     </Route>
   </Routes>

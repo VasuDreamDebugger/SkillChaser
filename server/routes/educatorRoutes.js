@@ -6,6 +6,7 @@ import {
   getEducatorCourses,
   getEducatorDashboardData,
   getEnrolledStudentsData,
+  updateCourse,
 } from "../controllers/educatorController.js";
 import upload from "../configs/multer.js";
 import { protectEducator } from "../middlewares/authMiddleware.js";
@@ -19,6 +20,14 @@ router.post(
   requireAuth(),
   protectEducator,
   addCourse
+);
+
+router.put(
+  "/course/:id",
+  upload.single("image"),
+  requireAuth(),
+  protectEducator,
+  updateCourse
 );
 
 router.get("/courses", requireAuth(), protectEducator, getEducatorCourses);

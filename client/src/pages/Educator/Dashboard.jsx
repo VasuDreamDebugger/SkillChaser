@@ -65,7 +65,7 @@ const Dashboard = () => {
             </div>
           </div>
         </div>
-        <h1 className="pb-4 text-lg font-medium ">Latest Enrolments</h1>
+        <h1 className="pb-4 text-lg font-medium">Latest Enrolments</h1>
         <div
           className="flex flex-col items-center max-w-4xl w-full overflow-hidden
          rounded-md bg-white border border-gray-500/20 "
