@@ -112,6 +112,10 @@ export const getEducatorDashboardData = async (req, res) => {
   try {
     const auth = req.auth();
     const { userId } = auth;
+    if (!userId) {
+      return res.status(401).json({ success: false, message: "Unauthorized" });
+    }
+
     // Fetch necessary data for the educator dashboard
     const courses = await Course.find({ educator: userId });
     const totalCourses = courses.length;
@@ -128,28 +132,30 @@ export const getEducatorDashboardData = async (req, res) => {
     //collect unique student ids with their course titles
     const enrolledStudentsData = [];
     for (const course of courses) {
-      const students = await User.find(
-        { _id: { $in: course.enrolledStudents } },
-        "name image"
-      );
-      students.forEach((student) => {
-        enrolledStudentsData.push({
-          student,
-          courseTitle: course.courseTitle,
+      if (course.enrolledStudents && course.enrolledStudents.length > 0) {
+        const students = await User.find(
+          { _id: { $in: course.enrolledStudents } },
+          "name imageUrl"
+        );
+        students.forEach((student) => {
+          enrolledStudentsData.push({
+            student,
+            courseTitle: course.courseTitle,
+          });
         });
-      });
-
-      res.json({
-        success: true,
-        dashboardData: {
-          totalCourses,
-          totalEarnings,
-          enrolledStudentsData,
-        },
-      });
+      }
     }
+
+    return res.json({
+      success: true,
+      dashboardData: {
+        totalCourses,
+        totalEarnings,
+        enrolledStudentsData,
+      },
+    });
   } catch (error) {
-    res.json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, message: error.message });
   }
 };
 

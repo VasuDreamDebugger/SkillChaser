@@ -21,12 +21,16 @@ function getYouTubeVideoId(url) {
   return match ? match[1] : null;
 }
 
+import StudyScheduleModal from "../../components/Student/StudyScheduleModal";
+
 const CourseDetails = () => {
   const { id } = useParams();
   const [courseData, setCourseData] = useState(null);
   const [openSection, setOpenSection] = useState({});
   const [isAlreadyEnrolled, setIsAlreadyEnrolled] = useState(false);
   const [playerData, setPlayerData] = useState(null);
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [scheduleData, setScheduleData] = useState(null);
 
   const navigate = useNavigate();
 
@@ -49,6 +53,20 @@ const CourseDetails = () => {
       const { data } = await axios.get(backendUrl + "/api/course/" + id);
       if (data.success) {
         setCourseData(data.courseData);
+        if (data.courseData?.schedule) {
+          setScheduleData(data.courseData.schedule);
+        } else {
+          try {
+            const schedRes = await axios.get(
+              `${backendUrl}/api/ai-courses/${id}/schedule`
+            );
+            if (schedRes.data?.success && schedRes.data.schedule) {
+              setScheduleData(schedRes.data.schedule);
+            }
+          } catch {
+            // Schedule is optional for courses
+          }
+        }
       } else {
         toast.error(data.message || "Failed to fetch course data");
       }
@@ -187,8 +205,30 @@ const CourseDetails = () => {
             </span>
           </p>
           <div className="pt-8 text-gray-800">
-            <h2 className="text-xl font-semibold">Course Structure</h2>
-            <div className="pt-5">
+            <div className="flex items-center justify-between pb-1">
+              <h2 className="text-xl font-semibold">Course Structure</h2>
+              <button
+                type="button"
+                onClick={() => setShowScheduleModal(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100/80 border border-blue-200 rounded-lg shadow-2xs transition-colors cursor-pointer"
+              >
+                <svg
+                  className="w-4 h-4 text-blue-600"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                  />
+                </svg>
+                Show Study Schedule
+              </button>
+            </div>
+            <div className="pt-4">
               {courseData?.courseContent?.map((chapter, index) => (
                 <div
                   key={index}
@@ -374,6 +414,14 @@ const CourseDetails = () => {
         </div>
       </div>
       <Footer />
+      {showScheduleModal && (
+        <StudyScheduleModal
+          course={courseData}
+          schedule={courseData?.schedule || scheduleData}
+          isOpen={showScheduleModal}
+          onClose={() => setShowScheduleModal(false)}
+        />
+      )}
     </>
   ) : (
     <CourseDetailsLoading />

@@ -4,11 +4,15 @@ import Purchase from "../models/Purchase.js";
 import Stripe from "stripe";
 import "dotenv/config";
 import CourseProgress from "../models/CourseProgress.js";
-//Get all Users
+
+// Get User Profile Data
 export const getUser = async (req, res) => {
   try {
     const auth = req.auth();
     const { userId } = auth;
+    if (!userId) {
+      return res.status(401).json({ success: false, message: "Unauthorized" });
+    }
 
     const user = await User.findById(userId).select("-password");
     if (!user) {
@@ -18,30 +22,70 @@ export const getUser = async (req, res) => {
     }
     res.json({ success: true, user });
   } catch (error) {
-    res.json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
-//get User Enrolled Courses
+// Update User Profile Preferences
+export const updateUserProfile = async (req, res) => {
+  try {
+    const auth = req.auth();
+    const { userId } = auth;
+    if (!userId) {
+      return res.status(401).json({ success: false, message: "Unauthorized" });
+    }
+
+    const { skillLevel, targetGoal, dailyAvailableHours, preferredStudyTime, timezone } = req.body;
+    const user = await User.findById(userId);
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    if (skillLevel !== undefined) user.skillLevel = skillLevel;
+    if (targetGoal !== undefined) user.targetGoal = targetGoal;
+    if (dailyAvailableHours !== undefined) user.dailyAvailableHours = dailyAvailableHours;
+    if (preferredStudyTime !== undefined) user.preferredStudyTime = preferredStudyTime;
+    if (timezone !== undefined) user.timezone = timezone;
+
+    await user.save();
+    return res.json({ success: true, message: "Profile updated successfully", user });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Get User Enrolled Courses
 export const userEnrolledCourses = async (req, res) => {
   try {
     const auth = req.auth();
     const { userId } = auth;
+    if (!userId) {
+      return res.status(401).json({ success: false, message: "Unauthorized" });
+    }
+
     const userData = await User.findById(userId).populate({
       path: "enrolledCourses",
     });
 
-    res.json({ success: true, enrolledCourses: userData.enrolledCourses });
+    if (!userData) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    res.json({ success: true, enrolledCourses: userData.enrolledCourses || [] });
   } catch (error) {
-    res.json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
-//purchase controller
-
+// Purchase course controller
 export const purchaseCourse = async (req, res) => {
   try {
     const { courseId } = req.body;
+    const auth = req.auth();
+    const { userId } = auth;
+    if (!userId) {
+      return res.status(401).json({ success: false, message: "Unauthorized" });
+    }
 
     if (!courseId) {
       return res
@@ -49,11 +93,9 @@ export const purchaseCourse = async (req, res) => {
         .json({ success: false, message: "Course ID is required" });
     }
 
-    const auth = req.auth();
-    const { userId } = auth;
     const { origin } = req.headers;
     const courseData = await Course.findById(courseId);
-    if (!courseData || !userId) {
+    if (!courseData) {
       return res
         .status(404)
         .json({ success: false, message: "Course not found" });
@@ -70,7 +112,6 @@ export const purchaseCourse = async (req, res) => {
 
     const newPurchase = await Purchase.create(purchaseData);
 
-    //Stripe Gateway intialization
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
     const currency = "usd";
     const line_items = [
@@ -80,7 +121,7 @@ export const purchaseCourse = async (req, res) => {
           product_data: {
             name: courseData.courseTitle,
           },
-          unit_amount: parseInt(newPurchase.amount * 100),
+          unit_amount: Math.round(newPurchase.amount * 100),
         },
         quantity: 1,
       },
@@ -88,24 +129,36 @@ export const purchaseCourse = async (req, res) => {
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       line_items,
-      success_url: `${origin}/loading/my-enrollments`,
-      cancel_url: `${origin}/`,
+      success_url: `${origin || "http://localhost:5173"}/loading/my-enrollments`,
+      cancel_url: `${origin || "http://localhost:5173"}/`,
       metadata: { purchaseId: newPurchase._id.toString() },
     });
     res.json({ success: true, session_url: session.url });
   } catch (error) {
-    res.json({ success: false, message: error });
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
-//update user course progress
-
+// Update user course progress with enrollment check
 export const updateUserCourseProgress = async (req, res) => {
   try {
     const { courseId, lectureId } = req.body;
     const auth = req.auth();
     const { userId } = auth;
-    const progressData = await CourseProgress.findOne({ userId, courseId });
+    if (!userId) {
+      return res.status(401).json({ success: false, message: "Unauthorized" });
+    }
+
+    // Resource ownership / enrollment check
+    const user = await User.findById(userId);
+    if (!user || !user.enrolledCourses.includes(courseId)) {
+      return res.status(403).json({
+        success: false,
+        message: "Forbidden: You are not enrolled in this course",
+      });
+    }
+
+    let progressData = await CourseProgress.findOne({ userId, courseId });
     if (progressData) {
       if (progressData.lectureCompleted.includes(lectureId)) {
         return res.json({
@@ -116,39 +169,54 @@ export const updateUserCourseProgress = async (req, res) => {
       progressData.lectureCompleted.push(lectureId);
       await progressData.save();
     } else {
-      await CourseProgress.create({
+      progressData = await CourseProgress.create({
         userId,
         courseId,
         lectureCompleted: [lectureId],
       });
     }
-    res.json({ message: "progress Updated" });
+    res.json({ success: true, message: "Progress Updated" });
   } catch (error) {
-    res.json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
-//get user course progress
+// Get user course progress with enrollment check
 export const getUserCourseProgress = async (req, res) => {
   try {
     const { courseId } = req.body;
     const auth = req.auth();
     const { userId } = auth;
-    const progressData = await CourseProgress.findOne({ userId, courseId });
+    if (!userId) {
+      return res.status(401).json({ success: false, message: "Unauthorized" });
+    }
 
+    // Resource ownership / enrollment check
+    const user = await User.findById(userId);
+    if (!user || !user.enrolledCourses.includes(courseId)) {
+      return res.status(403).json({
+        success: false,
+        message: "Forbidden: You are not enrolled in this course",
+      });
+    }
+
+    const progressData = await CourseProgress.findOne({ userId, courseId });
     res.json({ success: true, progressData });
   } catch (error) {
-    res.json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
-//Add user course rating
-
+// Add user course rating with enrollment check
 export const addUserRating = async (req, res) => {
   try {
     const { courseId, rating } = req.body;
     const auth = req.auth();
     const { userId } = auth;
+    if (!userId) {
+      return res.status(401).json({ success: false, message: "Unauthorized" });
+    }
+
     if (!courseId || !rating) {
       return res
         .status(400)
@@ -178,6 +246,6 @@ export const addUserRating = async (req, res) => {
     await courseData.save();
     res.json({ success: true, message: "Rating added/updated successfully" });
   } catch (error) {
-    res.json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: error.message });
   }
 };

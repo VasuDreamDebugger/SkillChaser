@@ -19,7 +19,7 @@ router.post(
   upload.single("image"),
   requireAuth(),
   protectEducator,
-  addCourse
+  addCourse,
 );
 
 router.put(
@@ -27,7 +27,7 @@ router.put(
   upload.single("image"),
   requireAuth(),
   protectEducator,
-  updateCourse
+  updateCourse,
 );
 
 router.get("/courses", requireAuth(), protectEducator, getEducatorCourses);
@@ -35,13 +35,13 @@ router.get(
   "/dashboard",
   requireAuth(),
   protectEducator,
-  getEducatorDashboardData
+  getEducatorDashboardData,
 );
 
 router.get(
   "/enrolled-students",
   requireAuth(),
   protectEducator,
-  getEnrolledStudentsData
+  getEnrolledStudentsData,
 );
 export default router;

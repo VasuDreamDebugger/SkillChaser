@@ -3,56 +3,88 @@ import { Link } from "react-router-dom";
 
 const Footer = () => {
   return (
-    <footer className="bg-gray-900 md:px-36 text-left w-full mt-10">
-      <div
-        className="flex flex-col md:flex-row items-start px-8 md:px-0 
-      justify-center gap-5 md:gap-20 py-5 border-b border-white/30"
-      >
-        <div className="flex flex-col md:items-start items-center w-full">
-          <style>{`\n            @keyframes footerRunner {\n              0% { transform: translateY(0) rotate(0deg); }\n              50% { transform: translateY(-4px) rotate(4deg); }\n              100% { transform: translateY(0) rotate(0deg); }\n            }\n            .footer-logo-emoji { display:inline-block; animation: footerRunner 1.6s ease-in-out infinite; }\n          `}</style>
-
-          <Link to="/" className="no-underline">
-            <div className="inline-flex items-center gap-2 bg-blue-600 text-white font-semibold px-4 py-2 rounded-md shadow-md hover:scale-105 hover:shadow-lg transition-transform">
-              <span>SkillChaser</span>
-              <span className="footer-logo-emoji" aria-hidden>
-                🏃‍➡️
+    <footer className="bg-gray-950 text-gray-400 w-full mt-24 border-t border-gray-800">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-10">
+          {/* Brand & Tagline */}
+          <div className="md:col-span-2 space-y-4">
+            <Link to="/" className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white">
+                <svg
+                  className="w-4 h-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                >
+                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                </svg>
+              </div>
+              <span className="text-xl font-bold tracking-tight text-white">
+                Learn<span className="text-blue-500">Flow</span>
               </span>
-            </div>
-          </Link>
+            </Link>
+            <p className="text-sm text-gray-400 max-w-md leading-relaxed">
+              Learn with a plan. Think with AI. Grow every day. Personalize your
+              educational journey with structured roadmaps and focused daily sessions.
+            </p>
+          </div>
 
-          <p className="mt-6 text-center md:text-left text-sm text-white/80">
-            Lorem ipsum dolor sit amet consectetur adipisicing elit. Voluptate
-          </p>
-        </div>
-        <div className="flex flex-col md:items-start items-center w-full text-white/80">
-          <h2 className="font-semibold mb-5">Company</h2>
-          <ul className="flex md:flex-col w-full justify-between text-sm  md:space-y-2">
-            <Link>Home</Link>
-            <Link>About Us</Link>
-            <Link>Contact Us</Link>
-            <Link>Privacy Policy</Link>
-          </ul>
-        </div>
-        <div className="hidden md:flex flex-col items-start w-full text-white/80">
-          <h2 className="font-semibold mb-5">Subscribe to our newsletter</h2>
-          <p className="text-sm">
-            the latest news,articles,and resources,sent to your inbox weekly
-          </p>
-          <div className="flex gap-3 items-center mt-5">
-            <input
-              type="email"
-              placeholder="Enter email"
-              className="border border-gray-500/30 bg-gray-800 text-gray-500  outline-none w-64 h-9 rounded px-2 text-sm"
-            />
-            <button className="bg-blue-600 w-24 h-9 text-white/80 rounded">
-              Subscribe
-            </button>
+          {/* Navigation Links */}
+          <div className="space-y-3">
+            <h3 className="text-xs font-semibold text-gray-200 uppercase tracking-wider">
+              Navigation
+            </h3>
+            <ul className="space-y-2 text-sm">
+              <li>
+                <Link to="/" className="hover:text-white transition-colors">
+                  Home
+                </Link>
+              </li>
+              <li>
+                <a href="#features" className="hover:text-white transition-colors">
+                  Features
+                </a>
+              </li>
+              <li>
+                <a href="#how-it-works" className="hover:text-white transition-colors">
+                  How It Works
+                </a>
+              </li>
+              <li>
+                <Link to="/course-list" className="hover:text-white transition-colors">
+                  Explore Courses
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Legal & About */}
+          <div className="space-y-3">
+            <h3 className="text-xs font-semibold text-gray-200 uppercase tracking-wider">
+              Platform
+            </h3>
+            <ul className="space-y-2 text-sm">
+              <li>
+                <Link to="/my-enrollments" className="hover:text-white transition-colors">
+                  My Enrollments
+                </Link>
+              </li>
+              <li>
+                <span className="text-gray-500 text-xs">
+                  AI Course Generation powered by Google Gemini
+                </span>
+              </li>
+            </ul>
           </div>
         </div>
+
+        <div className="mt-12 pt-8 border-t border-gray-900 flex flex-col sm:flex-row items-center justify-between text-xs text-gray-500 gap-4">
+          <p>© {new Date().getFullYear()} LearnFlow. All rights reserved.</p>
+          <p>Built with modern pedagogical engineering.</p>
+        </div>
       </div>
-      <p className="py-4 text-center text-sm text-white/80">
-        Copyright 2025 © AuralisLMS. All Rights Reversed
-      </p>
     </footer>
   );
 };

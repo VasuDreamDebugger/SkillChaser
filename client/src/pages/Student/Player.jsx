@@ -8,6 +8,7 @@ import Footer from "../../components/Student/Footer";
 import Rating from "../../components/Student/Rating";
 import { toast } from "react-hot-toast";
 import { PlayerLoading } from "../../components/Student/LoadingEffects";
+import StudyScheduleModal from "../../components/Student/StudyScheduleModal";
 import axios from "axios";
 
 // Helper function to extract YouTube video ID from any full URL
@@ -36,12 +37,26 @@ const Player = () => {
   const [initialRating, setInitialRating] = useState(0);
   const [openNotes, setOpenNotes] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [scheduleData, setScheduleData] = useState(null);
 
   const getCourseData = () => {
     enrolledCourses.map((course) => {
       if (course._id === courseId) {
         setCourseData(course);
         console.log("course data set in player:", course);
+        if (course.schedule) {
+          setScheduleData(course.schedule);
+        } else {
+          axios
+            .get(`${backendUrl}/api/ai-courses/${courseId}/schedule` )
+            .then((res) => {
+              if (res.data?.success && res.data.schedule) {
+                setScheduleData(res.data.schedule);
+              }
+            })
+            .catch(() => {});
+        }
         course.courseRatings.map((item) => {
           if (item.userId === userData._id) {
             setInitialRating(item.rating);
@@ -144,8 +159,30 @@ const Player = () => {
       <div className="p-4 sm:p-10 flex flex-col-reverse md:grid md:grid-cols-2 gap-10 md:px-10">
         {/* Left section */}
         <div className="text-gray-800">
-          <h1 className="text-xl font-semibold">Course Structure</h1>
-          <div className="pt-5">
+          <div className="flex items-center justify-between pb-1">
+            <h1 className="text-xl font-semibold">Course Structure</h1>
+            <button
+              type="button"
+              onClick={() => setShowScheduleModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100/80 border border-blue-200 rounded-lg shadow-2xs transition-colors cursor-pointer"
+            >
+              <svg
+                className="w-4 h-4 text-blue-600"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                />
+              </svg>
+              Show Schedule
+            </button>
+          </div>
+          <div className="pt-4">
             {courseData &&
               courseData.courseContent.map((chapter, index) => (
                 <div
@@ -319,6 +356,15 @@ const Player = () => {
           )}
         </div>
       </div>
+      {showScheduleModal && (
+        <StudyScheduleModal
+          course={courseData}
+          schedule={courseData?.schedule || scheduleData}
+          isOpen={showScheduleModal}
+          onClose={() => setShowScheduleModal(false)}
+          completedLectures={progressData?.lectureCompleted || []}
+        />
+      )}
     </>
   ) : (
     <PlayerLoading />

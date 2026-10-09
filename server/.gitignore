@@ -28,3 +28,4 @@ Thumbs.db
 coverage/
 # Ignore temporary files
 tmp/
+.env

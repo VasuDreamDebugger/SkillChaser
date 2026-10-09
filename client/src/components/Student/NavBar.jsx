@@ -1,7 +1,6 @@
-import React, { useContext, useEffect, useState, useRef } from "react";
-import { assets } from "../../assets/assets";
-import { Link, useNavigate } from "react-router-dom";
-import { SignIn, useClerk, UserButton, useUser } from "@clerk/clerk-react";
+import React, { useContext, useState } from "react";
+import { Link, useNavigate, useLocation } from "react-router-dom";
+import { useClerk, UserButton, useUser } from "@clerk/clerk-react";
 import { AppContext } from "../../context/AppContext.js";
 import axios from "axios";
 import { toast } from "react-hot-toast";
@@ -10,98 +9,20 @@ const NavBar = () => {
   const { openSignIn } = useClerk();
   const { user } = useUser();
   const navigate = useNavigate();
+  const location = useLocation();
   const { isEducator, getToken, setIsEducator, backendUrl } =
     useContext(AppContext);
-  const isCourseListPage = location.pathname.includes("/course-list");
 
-  const logoRef = useRef(null);
-  const runnerRef = useRef(null);
-  const eduBtnRef = useRef(null);
-  const [runnerVisible, setRunnerVisible] = useState(true);
-  const [sprinting, setSprinting] = useState(false);
-
-  // when user logs in, trigger a subtle sprint animation once
-  const [hasLoggedIn, setHasLoggedIn] = useState(false);
-  useEffect(() => {
-    if (user && !hasLoggedIn) {
-      // delay slightly so UI settles
-      const t = setTimeout(() => setHasLoggedIn(true), 300);
-      return () => clearTimeout(t);
-    }
-  }, [user, hasLoggedIn]);
-
-  // When hasLoggedIn becomes true, trigger the sprint animation once
-  useEffect(() => {
-    if (!hasLoggedIn) return;
-    // compute target position and run sprint
-    const run = async () => {
-      if (!runnerRef.current || !eduBtnRef.current || !logoRef.current) return;
-      try {
-        const runnerRect = runnerRef.current.getBoundingClientRect();
-        const btnRect = eduBtnRef.current.getBoundingClientRect();
-        const containerRect = logoRef.current.getBoundingClientRect();
-        // compute delta relative to runner's current container (we'll move runner via transform)
-        const runnerCenter = runnerRect.left + runnerRect.width / 2;
-        const btnCenter = btnRect.left + btnRect.width / 2;
-        const deltaX = btnCenter - runnerCenter;
-
-        // begin sprint
-        setSprinting(true);
-        // enable transition and move
-        runnerRef.current.style.transition =
-          "transform 1.3s cubic-bezier(.18,.82,.3,1)";
-        runnerRef.current.style.transform = `translateX(${deltaX}px)`;
-
-        // animate particles by toggling display; simple approach: make them visible then animate via inline styles
-        const particles = runnerRef.current.querySelectorAll(".particle");
-        particles.forEach((p, i) => {
-          // random direction
-          const px = (Math.random() * 60 + 30) * (i % 2 === 0 ? 1 : -1);
-          const py = -(Math.random() * 30 + 10);
-          p.style.setProperty("--px", px + "px");
-          p.style.setProperty("--py", py + "px");
-          p.style.display = "block";
-          p.style.animation = `particleFly 900ms ease-out forwards`;
-        });
-
-        // after transition ends, hide runner (so it appears to land on button) then reset back after a moment
-        const onTransEnd = () => {
-          runnerRef.current.removeEventListener("transitionend", onTransEnd);
-          // hide runner at target
-          setRunnerVisible(false);
-          setTimeout(() => {
-            // reset transform and particles
-            runnerRef.current.style.transition = "none";
-            runnerRef.current.style.transform = "translateX(0px)";
-            particles.forEach((p) => {
-              p.style.display = "none";
-              p.style.animation = "";
-            });
-            // show runner back at original pos
-            setRunnerVisible(true);
-            setSprinting(false);
-          }, 600);
-        };
-
-        runnerRef.current.addEventListener("transitionend", onTransEnd);
-      } catch (err) {
-        console.error("Sprint error:", err);
-        setSprinting(false);
-      }
-    };
-    run();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasLoggedIn]);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const becomeEducator = async () => {
-    console.log("become edu clicked");
     try {
       if (!user) {
         toast.error("Please sign in to become an educator");
-        //openSignIn();
+        openSignIn();
         return;
       }
-      if (user.publicMetadata.role === "educator") {
+      if (user.publicMetadata?.role === "educator") {
         navigate("/educator");
       } else {
         const token = await getToken();
@@ -123,221 +44,231 @@ const NavBar = () => {
         }
       }
     } catch (error) {
-      console.log("Error in becoming educator:", error);
+      console.error("Error in becoming educator:", error);
       const errorMsg =
         error.response?.data?.error ||
         error.message ||
-        "Error in becoming educator";
+        "Error updating educator status";
       toast.error(errorMsg);
     }
   };
 
   return (
-    <div
-      className={`flex items-center justify-between px-5 border-b border-gray-500 ${
-        isCourseListPage ? "bg-white" : "bg-cyan-100/70"
-      } py-4`}
-    >
-      {/* Logo: Skill (static gradient) + Chaser (animated letters) + runner emoji */}
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={() => navigate("/")}
-        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && navigate("/")}
-        className="flex items-center gap-3 cursor-pointer select-none skill-logo"
-        aria-label="Go to home"
-        ref={(el) => (logoRef.current = el)}
-      >
-        <style>{`
-          /* Gradient skim animation reused for both Skill & Chaser */
-          @keyframes gradientSkim {
-            0% { background-position: 0% 50%; }
-            50% { background-position: 100% 50%; }
-            100% { background-position: 0% 50%; }
-          }
-
-          /* Chaser letter vertical bounce */
-          @keyframes chaserBounce {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(-5px); }
-          }
-
-          /* Runner idle subtle back-and-forth */
-          @keyframes runnerIdle {
-            0% { transform: translateX(0) translateY(0); }
-            50% { transform: translateX(6px) translateY(-2px); }
-            100% { transform: translateX(0) translateY(0); }
-          }
-
-          /* Particle burst during sprint */
-          @keyframes particleFly {
-            0% { transform: translateX(0) translateY(0) scale(1); opacity: 1; }
-            100% { transform: translateX(var(--px)) translateY(var(--py)) scale(0.3); opacity: 0; }
-          }
-
-          /* SKILL text: bold, smooth sans, animated gradient */
-          .skill-text {
-            background: linear-gradient(90deg, #0ea5e9, #3b82f6, #ef731bff);
-            -webkit-background-clip: text;
-            background-clip: text;
-            color: transparent;
-            background-size: 220% 220%;
-            animation: gradientSkim 6s linear infinite;
-            font-weight: 700;
-            letter-spacing: 0.05em;
-             font-family: Cursive;
-          }
-
-          .chaser {
-            display: inline-flex;
-            gap: 0.08rem;
-          }
-
-          /* Outer wrapper: bounce animation only */
-          .chaser-letter {
-            display: inline-block;
-            animation: chaserBounce 950ms ease-in-out infinite;
-            animation-fill-mode: both;
-          }
-
-          /* Inner span: gradient skim + custom font, NOT paused on hover */
-          .chaser-letter-inner {
-            display: inline-block;
-            background: linear-gradient(120deg, #e3e4d9ff, #f05d0eff, #dcefecff);
-            -webkit-background-clip: text;
-            background-clip: text;
-            color: transparent;
-            background-size: 240% 240%;
-            animation: gradientSkim 5s linear infinite;
-            font-weight: 700;
-            letter-spacing: 0.04em;
-            font-family: Georgia, 'Times New Roman', serif;
-          }
-
-          .runner {
-            display: inline-block;
-            margin-left: 0px;
-            font-size: 1.7rem; /* bigger emoji size */
-            line-height: 1;
-            transform-origin: center;
-            animation: runnerIdle 1.6s ease-in-out infinite;
-          }
-
-          /* Particle style */
-          .particle {
-            position: absolute;
-            width: 6px;
-            height: 6px;
-            border-radius: 999px;
-            pointer-events: none;
-            opacity: 0;
-          }
-
-          /* Pause only Chaser bounce + runner idle on hover; Skill & Chaser gradients stay moving */
-          .skill-logo:hover .chaser-letter,
-          .skill-logo:hover .runner {
-            animation-play-state: paused !important;
-          }
-        `}</style>
-
-        <div className="flex items-center gap-0 relative">
-          {/* SKILL text */}
-          <span className="skill-text text-xl md:text-4xl">Skill</span>
-
-          {/* CHASER text with bounce + gradient skim per letter */}
-          <span className="chaser text-xl md:text-3xl" aria-hidden>
-            {"Chaser".split("").map((ch, i) => (
-              <span
-                key={i}
-                className="chaser-letter"
-                style={{ animationDelay: `${i * 100}ms` }}
-              >
-                <span className="chaser-letter-inner">{ch}</span>
-              </span>
-            ))}
-          </span>
-
-          {/* Runner emoji with larger size + particles */}
-          <span
-            ref={runnerRef}
-            className="runner"
-            aria-hidden
-            style={{
-              position: "relative",
-              display: runnerVisible ? "inline-block" : "none",
-            }}
+    <nav className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-gray-100">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-16">
+          {/* Brand Logo & Wordmark */}
+          <Link
+            to="/"
+            className="flex items-center gap-2.5 text-decoration-none group"
+            aria-label="LearnFlow Home"
           >
-            🏃‍➡️
-            {/* particle container positioned relative to runner */}
-            <span
-              className="particles"
-              style={{ position: "absolute", left: 0, top: "-6px" }}
-            >
-              {[0, 1, 2, 3].map((p) => (
-                <span
-                  key={p}
-                  className="particle"
-                  style={{
-                    background: "rgba(59,130,246,0.9)",
-                    transform: "translate(0,0)",
-                    display: sprinting ? "block" : "none",
-                  }}
-                />
-              ))}
-            </span>
-          </span>
-        </div>
-      </div>
-
-      <div>
-        {/* For Desktop view */}
-        <div className="hidden md:flex items-center gap-5 text-gray-500">
-          <div className="flex items-center gap-2">
-            <button
-              ref={eduBtnRef}
-              onClick={() => becomeEducator()}
-              className="cursor-pointer"
-            >
-              {isEducator ? "Educator Dashboard" : "Become Educator"}{" "}
-            </button>
-            |{" "}
-            {user && (
-              <span className=" ">
-                <Link to="/my-enrollments"> My Enrollments</Link>
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition-transform duration-200">
+              <svg
+                className="w-5 h-5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                <path d="M9 10h6" />
+                <path d="M9 14h4" />
+              </svg>
+            </div>
+            <div className="flex flex-col">
+              <span className="text-xl font-bold tracking-tight text-gray-900 group-hover:text-blue-600 transition-colors">
+                Learn<span className="text-blue-600">Flow</span>
               </span>
-            )}
-          </div>
-          {user ? (
-            <UserButton />
-          ) : (
-            <button
-              className="bg-blue-600 text-white px-3 py-1 rounded-md cursor-pointer hover:bg-white hover:text-blue-600"
-              onClick={() => openSignIn()}
-            >
-              Get Account
-            </button>
-          )}
-        </div>
+            </div>
+          </Link>
 
-        {/* For Mobile view */}
-        <div className="flex md:hidden items-center gap-2 text-gray-600 ">
-          <div className="flex items-center gap-2">
-            <button onClick={() => becomeEducator()}>Become Educator </button>|
-            <Link to="/my-enrollments" className="hidden">
-              {" "}
-              My Enrollments
+          {/* Desktop Navigation Links */}
+          <div className="hidden md:flex items-center gap-7 text-sm font-medium text-gray-600">
+            <Link
+              to="/"
+              className={`hover:text-blue-600 transition-colors ${
+                location.pathname === "/" ? "text-blue-600 font-semibold" : ""
+              }`}
+            >
+              Home
+            </Link>
+            <a
+              href="#features"
+              className="hover:text-blue-600 transition-colors"
+            >
+              Features
+            </a>
+            <a
+              href="#how-it-works"
+              className="hover:text-blue-600 transition-colors"
+            >
+              How It Works
+            </a>
+            <Link
+              to="/course-list"
+              className={`hover:text-blue-600 transition-colors ${
+                location.pathname.startsWith("/course-list")
+                  ? "text-blue-600 font-semibold"
+                  : ""
+              }`}
+            >
+              Explore Courses
             </Link>
           </div>
-          {user ? (
-            <UserButton />
-          ) : (
-            <button onClick={() => openSignIn()}>
-              <img src={assets.user_icon} alt="userIcon" />
+
+          {/* User & Auth Actions */}
+          <div className="hidden md:flex items-center gap-4">
+            {user ? (
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={becomeEducator}
+                  className="text-xs font-medium text-gray-600 hover:text-blue-600 bg-gray-50 hover:bg-gray-100 px-3 py-1.5 rounded-lg border border-gray-200 transition-colors cursor-pointer"
+                >
+                  {isEducator ? "Educator Dashboard" : "Become Educator"}
+                </button>
+                <Link
+                  to="/my-enrollments"
+                  className="text-xs font-medium text-gray-600 hover:text-blue-600 px-2 py-1.5 transition-colors"
+                >
+                  My Enrollments
+                </Link>
+                <div className="ml-1">
+                  <UserButton afterSignOutUrl="/" />
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => openSignIn()}
+                  className="text-sm font-medium text-gray-600 hover:text-gray-900 px-3 py-2 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer"
+                >
+                  Log In
+                </button>
+                <button
+                  onClick={() => openSignIn()}
+                  className="text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg shadow-sm hover:shadow transition-all cursor-pointer"
+                >
+                  Sign Up
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Mobile Menu Button */}
+          <div className="flex md:hidden items-center gap-2">
+            {user && <UserButton afterSignOutUrl="/" />}
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="p-2 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 focus:outline-none"
+              aria-label="Toggle navigation menu"
+            >
+              <svg
+                className="w-6 h-6"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                {mobileMenuOpen ? (
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                ) : (
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M4 6h16M4 12h16M4 18h16"
+                  />
+                )}
+              </svg>
             </button>
-          )}
+          </div>
         </div>
       </div>
-    </div>
+
+      {/* Mobile Drawer */}
+      {mobileMenuOpen && (
+        <div className="md:hidden border-t border-gray-100 bg-white px-4 pt-3 pb-6 space-y-3">
+          <Link
+            to="/"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block py-2 text-sm font-medium text-gray-700 hover:text-blue-600"
+          >
+            Home
+          </Link>
+          <a
+            href="#features"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block py-2 text-sm font-medium text-gray-700 hover:text-blue-600"
+          >
+            Features
+          </a>
+          <a
+            href="#how-it-works"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block py-2 text-sm font-medium text-gray-700 hover:text-blue-600"
+          >
+            How It Works
+          </a>
+          <Link
+            to="/course-list"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block py-2 text-sm font-medium text-gray-700 hover:text-blue-600"
+          >
+            Explore Courses
+          </Link>
+
+          {user ? (
+            <div className="pt-2 border-t border-gray-100 space-y-2">
+              <Link
+                to="/my-enrollments"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block py-2 text-sm font-medium text-gray-700 hover:text-blue-600"
+              >
+                My Enrollments
+              </Link>
+              <button
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  becomeEducator();
+                }}
+                className="w-full text-left py-2 text-sm font-medium text-gray-700 hover:text-blue-600"
+              >
+                {isEducator ? "Educator Dashboard" : "Become Educator"}
+              </button>
+            </div>
+          ) : (
+            <div className="pt-3 border-t border-gray-100 flex flex-col gap-2">
+              <button
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  openSignIn();
+                }}
+                className="w-full py-2 text-sm font-medium text-gray-700 bg-gray-50 rounded-lg text-center"
+              >
+                Log In
+              </button>
+              <button
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  openSignIn();
+                }}
+                className="w-full py-2 text-sm font-medium text-white bg-blue-600 rounded-lg text-center shadow-sm"
+              >
+                Sign Up
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </nav>
   );
 };
 
