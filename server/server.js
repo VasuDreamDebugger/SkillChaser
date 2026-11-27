@@ -15,7 +15,10 @@ import aiCourseRouter from "./routes/aiCourseRoutes.js";
 const app = express();
 
 // Configured CORS whitelist
-const allowedOrigins = ["http://localhost:5175"];
+const allowedOrigins = [
+  "http://localhost:5175",
+  "https://skill-chaser-frontend.vercel.app",
+];
 if (process.env.CLIENT_URL) {
   allowedOrigins.push(process.env.CLIENT_URL);
 }
