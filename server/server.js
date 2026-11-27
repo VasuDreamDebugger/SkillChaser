@@ -87,3 +87,14 @@ if (!isTestEnv) {
 }
 
 export default app;
+
+// const http = require("http");
+
+// const server = http.createServer((req, res) => {
+//   res.writeHead(200, { "Content-Type": "text/plain" });
+//   res.end("Hello directly from Windows Node.js!");
+// });
+
+// server.listen(3000, "0.0.0.0", () => {
+//   console.log("Listening on http://0.0.0");
+// });
