@@ -1,5 +1,4 @@
 import React, { useEffect } from "react";
-import humanizeDuration from "humanize-duration";
 
 /**
  * Reusable Study Schedule Modal for LearnFlow.

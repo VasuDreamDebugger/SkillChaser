@@ -17,6 +17,7 @@ const app = express();
 // Configured CORS whitelist
 const allowedOrigins = [
   "http://localhost:5175",
+  "http://127.0.0.1:4173",
   "https://skill-chaser-frontend.vercel.app",
 ];
 if (process.env.CLIENT_URL) {

@@ -2,15 +2,15 @@ import React, { useContext, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useClerk, UserButton, useUser } from "@clerk/clerk-react";
 import { AppContext } from "../../context/AppContext.js";
-import axios from "axios";
 import { toast } from "react-hot-toast";
+import { becomeEducator as becomeEducatorApi } from "../../api/educatorApi";
 
 const NavBar = () => {
   const { openSignIn } = useClerk();
   const { user } = useUser();
   const navigate = useNavigate();
   const location = useLocation();
-  const { isEducator, getToken, setIsEducator, backendUrl } =
+  const { isEducator, setIsEducator } =
     useContext(AppContext);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -25,16 +25,7 @@ const NavBar = () => {
       if (user.publicMetadata?.role === "educator") {
         navigate("/educator");
       } else {
-        const token = await getToken();
-        const { data } = await axios.post(
-          backendUrl + "/api/educator/update-role",
-          {},
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
+        const { data } = await becomeEducatorApi();
         if (data.message) {
           setIsEducator(true);
           toast.success(data.message || "You are now an educator");

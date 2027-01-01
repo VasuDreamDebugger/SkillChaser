@@ -1,27 +1,21 @@
 import React, { useState, useContext, useEffect } from "react";
 import { AppContext } from "../../context/AppContext";
 import { MyCoursesLoading } from "../../components/Student/LoadingEffects";
-import axios from "axios";
+import { fetchEducatorCourses as fetchEducatorCoursesApi } from "../../api/educatorApi";
 import toast from "react-hot-toast";
 import { Link } from "react-router-dom";
 
 const MyCourses = () => {
   const [courses, setCourses] = useState(null);
-  const { currency, backendUrl, getToken, isEducator } = useContext(AppContext);
+  const { currency, isEducator } = useContext(AppContext);
 
   const fetchEducatorCourses = async () => {
     try {
-      const token = await getToken();
       if (!isEducator) {
         toast.error("You are not authorized to view this page.");
         return;
       }
-      const { data } = await axios.get(backendUrl + `/api/educator/courses`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-      console.log("Educator course", data);
+      const { data } = await fetchEducatorCoursesApi();
       data.success && setCourses(data.courses);
     } catch (error) {
       console.error("Error fetching educator courses:", error);
@@ -53,7 +47,7 @@ const MyCourses = () => {
               </tr>
             </thead>
             <tbody className="text-sm text-gray-500">
-              {courses.map((course, index) => (
+              {courses.map((course) => (
                 <tr key={course._id} className="border-b border-gray-500/20">
                   <td className="md:px-4 pl-2 md:pl-4 py-3 flex items-center space-x-3 truncate">
                     <img

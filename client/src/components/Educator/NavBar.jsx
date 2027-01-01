@@ -1,17 +1,16 @@
-import React, { useEffect, useState, useRef } from "react";
-import { assets, dummyEducatorData } from "../../assets/assets";
+import React, { useState, useRef } from "react";
+import { assets } from "../../assets/assets";
 import { UserButton, useUser } from "@clerk/clerk-react";
 import { Link, useNavigate } from "react-router-dom";
 
 const NavBar = () => {
-  const educatorData = dummyEducatorData;
   const { user } = useUser();
   const navigate = useNavigate();
 
   const logoRef = useRef(null);
   const runnerRef = useRef(null);
-  const [runnerVisible, setRunnerVisible] = useState(true);
-  const [sprinting, setSprinting] = useState(false);
+  const [runnerVisible] = useState(true);
+  const [sprinting] = useState(false);
   return (
     <div className="flex items-center justify-between px-4 md:px-8 border-b border-gray-500 py-3">
       <div

@@ -1,31 +1,23 @@
 import React, { useState, useContext, useEffect } from "react";
-import { dummyStudentEnrolled } from "../../assets/assets";
 import { StudentsEnrolledLoading } from "../../components/Student/LoadingEffects";
 import { AppContext } from "../../context/AppContext";
-import axios from "axios";
+import { fetchEnrolledStudents as fetchEnrolledStudentsApi } from "../../api/educatorApi";
 import toast from "react-hot-toast";
 
 const StudentsEnrolled = () => {
   const [enrolledStudents, setEnrolledStudents] = useState(null);
-  const { backendUrl, getToken, isEducator } = useContext(AppContext);
+  const { isEducator } = useContext(AppContext);
 
   const fetchEnrolledStudents = async () => {
     try {
-      const token = await getToken();
       if (!isEducator) {
         toast.error("You are not authorized to view this page.");
         return;
       }
-      const { data } = await axios.get(
-        backendUrl + `/api/educator/enrolled-students`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      const { data } = await fetchEnrolledStudentsApi();
       // console.log("Enrolled students data", data);
-      data.success && setEnrolledStudents(data.enrolledStudents.reverse());
+      data.success &&
+        setEnrolledStudents([...(data.enrolledStudents || [])].reverse());
     } catch (error) {
       console.error("Error fetching enrolled students:", error);
       toast.error("Failed to fetch enrolled students.");

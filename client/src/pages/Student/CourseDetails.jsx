@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from "react";
+import React, { useCallback, useContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useParams } from "react-router-dom";
 import { AppContext } from "../../context/AppContext";
@@ -10,7 +10,11 @@ import toast from "react-hot-toast";
 
 import { CourseDetailsLoading } from "../../components/Student/LoadingEffects";
 
-import axios from "axios";
+import {
+  fetchCourseById,
+  fetchCourseSchedule,
+  enrollInCourse,
+} from "../../api/courseApi";
 
 // Helper function to extract YouTube video ID from any full URL
 function getYouTubeVideoId(url) {
@@ -35,31 +39,27 @@ const CourseDetails = () => {
   const navigate = useNavigate();
 
   const {
-    allCourses,
     currency,
     calculateAvgRating,
     calculateChapterTime,
     calculateCourseDuration,
     calculateNoOflectures,
-    backendUrl,
     userData,
-    getToken,
   } = useContext(AppContext);
 
-  const [rating, setRating] = useState(null);
 
-  const fetchCourseData = async () => {
+  const rating = courseData ? calculateAvgRating(courseData) : 0;
+
+  const fetchCourseData = useCallback(async (signal) => {
     try {
-      const { data } = await axios.get(backendUrl + "/api/course/" + id);
+      const { data } = await fetchCourseById(id, signal);
       if (data.success) {
         setCourseData(data.courseData);
         if (data.courseData?.schedule) {
           setScheduleData(data.courseData.schedule);
         } else {
           try {
-            const schedRes = await axios.get(
-              `${backendUrl}/api/ai-courses/${id}/schedule`
-            );
+            const schedRes = await fetchCourseSchedule(id, signal);
             if (schedRes.data?.success && schedRes.data.schedule) {
               setScheduleData(schedRes.data.schedule);
             }
@@ -71,9 +71,11 @@ const CourseDetails = () => {
         toast.error(data.message || "Failed to fetch course data");
       }
     } catch (error) {
-      toast.error(error.message);
+      if (error.code !== "ERR_CANCELED") {
+        toast.error(error.normalizedMessage || error.message);
+      }
     }
-  };
+  }, [id]);
 
   const enrollCourse = async () => {
     try {
@@ -91,20 +93,7 @@ const CourseDetails = () => {
         return;
       }
 
-      const token = await getToken();
-      console.log("Enrollment initiated for course ID:", id);
-
-      const { data } = await axios.post(
-        backendUrl + "/api/user/purchase",
-        { courseId: id },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-
-      console.log("Enrollment data:", data);
+      const { data } = await enrollInCourse(id);
 
       if (data.success) {
         const sessionUrl = data.session_url || data.sessionUrl;
@@ -147,14 +136,14 @@ const CourseDetails = () => {
   };
 
   useEffect(() => {
-    if (allCourses.length > 0) {
-      fetchCourseData();
-    }
-  }, [allCourses]);
+    const controller = new AbortController();
+    if (id) fetchCourseData(controller.signal);
+    return () => controller.abort();
+  }, [id, fetchCourseData]);
 
   useEffect(() => {
     if (courseData && userData) {
-      if (courseData.enrolledStudents.includes(userData._id)) {
+      if (courseData.enrolledStudents?.includes(userData._id)) {
         setIsAlreadyEnrolled(true);
       }
     }

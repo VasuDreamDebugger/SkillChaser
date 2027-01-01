@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { assets } from "../../assets/assets";
-import { Toaster, toast } from "react-hot-toast";
+import { toast } from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 
 const SearchBar = () => {
@@ -11,7 +11,7 @@ const SearchBar = () => {
     if (!searchInput) {
       toast.error("Enter Course to search");
     } else {
-      navigate(`/course-list/${searchInput}`);
+      navigate(`/course-list?search=${encodeURIComponent(searchInput)}`);
     }
   };
   return (

@@ -14,7 +14,11 @@ import {
 const aiCourseRouter = express.Router();
 
 // Public endpoint for students to generate personalized course previews
-aiCourseRouter.post("/generate", generateCourse);
+aiCourseRouter.post(
+  "/generate",
+  validateRequest(generateCourseRequestSchema),
+  generateCourse,
+);
 
 // Protected endpoint to save and enroll in the generated course
 aiCourseRouter.post(

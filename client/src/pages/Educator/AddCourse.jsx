@@ -1,10 +1,12 @@
-import React, { useState, useEffect, useRef, useContext } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import uniqid from "uniqid";
 import Quill from "quill";
+import "quill/dist/quill.snow.css";
 import { assets } from "../../assets/assets";
-import axios from "axios";
-import { AppContext } from "../../context/AppContext";
 import toast from "react-hot-toast";
+import { useForm } from "react-hook-form";
+import ChapterDialog from "../../components/Common/ChapterDialog";
+import { addCourse as addCourseApi } from "../../api/educatorApi";
 
 const initialLectureDetails = {
   lectureTitle: "",
@@ -15,33 +17,32 @@ const initialLectureDetails = {
 };
 
 const AddCourse = () => {
-  const [courseTitle, setCourseTitle] = useState("");
-  const [coursePrice, setCoursePrice] = useState(0);
-  const [discount, setDiscount] = useState(0);
   const [image, setImage] = useState("");
   const [chapters, setChapters] = useState([]);
   const [currentChapterId, setCurrentChapterId] = useState(null);
   const [showPopup, setShowPopup] = useState(false);
+  const [showChapterDialog, setShowChapterDialog] = useState(false);
   const [lectureDetails, setLectureDetails] = useState(initialLectureDetails);
+  const {
+    register,
+    handleSubmit: submitForm,
+    getValues,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    defaultValues: {
+      courseTitle: "",
+      coursePrice: 0,
+      discount: 0,
+    },
+  });
   const quillRef = useRef(null);
   const editorRef = useRef(null);
 
-  const { backendUrl, getToken } = useContext(AppContext);
 
   const handleChapter = (action, chapterId) => {
     if (action == "add") {
-      const title = prompt("Enter Chapter Name:");
-      if (title) {
-        const newChapter = {
-          chapterId: uniqid(),
-          chapterTitle: title,
-          chapterContent: [],
-          collapsed: false,
-          chapterOrder:
-            chapters.length > 0 ? chapters.slice(-1)[0].chapterOrder + 1 : 1,
-        };
-        setChapters([...chapters, newChapter]);
-      }
+      setShowChapterDialog(true);
     } else if (action === "remove") {
       setChapters(
         chapters.filter((chapter) => chapter.chapterId !== chapterId)
@@ -78,6 +79,23 @@ const AddCourse = () => {
   };
 
   const addLecture = () => {
+    if (!lectureDetails.lectureTitle.trim()) {
+      toast.error("Lecture title is required.");
+      return;
+    }
+    if (Number(lectureDetails.lectureDuration) <= 0) {
+      toast.error("Lecture duration must be greater than zero.");
+      return;
+    }
+    if (
+      lectureDetails.lectureUrl &&
+      !/^https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\//i.test(
+        lectureDetails.lectureUrl
+      )
+    ) {
+      toast.error("Enter a valid YouTube URL.");
+      return;
+    }
     setChapters(
       chapters.map((chapter) => {
         if (chapter.chapterId === currentChapterId) {
@@ -98,41 +116,47 @@ const AddCourse = () => {
     resetLectureDetails();
   };
 
-  const handleSubmit = async (e) => {
+  const addChapter = (title) => {
+    const newChapter = {
+      chapterId: uniqid(),
+      chapterTitle: title,
+      chapterContent: [],
+      collapsed: false,
+      chapterOrder:
+        chapters.length > 0 ? chapters.slice(-1)[0].chapterOrder + 1 : 1,
+    };
+    setChapters((current) => [...current, newChapter]);
+    setShowChapterDialog(false);
+  };
+
+  const handleCourseSubmit = async () => {
     try {
-      e.preventDefault();
       if (!image) {
         toast.error("Thumbnail Not Selected");
+        return;
       }
+      const values = getValues();
 
       const courseData = {
-        courseTitle,
+        courseTitle: values.courseTitle,
         courseDescription: quillRef.current.root.innerHTML,
-        coursePrice: Number(coursePrice),
-        discount: Number(discount),
+        coursePrice: Number(values.coursePrice),
+        discount: Number(values.discount),
         courseContent: chapters,
       };
 
       const formData = new FormData();
       formData.append("courseData", JSON.stringify(courseData));
       formData.append("image", image);
-      const token = await getToken();
-
-      const { data } = await axios.post(
-        backendUrl + "/api/educator/add-course",
-        formData,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      const { data } = await addCourseApi(formData);
 
       if (data.success) {
         toast.success(data.message);
-        setCourseTitle("");
-        setCoursePrice(0);
-        setDiscount(0);
+        reset({
+          courseTitle: "",
+          coursePrice: 0,
+          discount: 0,
+        });
         setImage(null);
         setChapters([]);
         quillRef.current.root.innerHTML = "";
@@ -140,7 +164,7 @@ const AddCourse = () => {
         toast.error(data.message);
       }
     } catch (error) {
-      toast.error(error.message);
+      toast.error(error.normalizedMessage || error.message);
     }
   };
 
@@ -155,7 +179,7 @@ const AddCourse = () => {
   return (
     <div className="h-screen overflow-scroll flex flex-col items-start justify-between md:p-8 md:pb-0 p-4 pt-8 pb-0">
       <form
-        onSubmit={handleSubmit}
+        onSubmit={submitForm(handleCourseSubmit)}
         className="flex flex-col gap-4 max-w-md w-full text-gray-500"
       >
         <div className="flex flex-col gap-1">
@@ -164,10 +188,14 @@ const AddCourse = () => {
             type="text"
             placeholder="Type here"
             className="outline-none md:py-2.5 py-2 px-3 rounded border border-gray-500"
-            required
-            onChange={(e) => setCourseTitle(e.target.value)}
-            value={courseTitle}
+            {...register("courseTitle", {
+              required: "Course title is required",
+              minLength: { value: 3, message: "Use at least 3 characters" },
+            })}
           />
+          {errors.courseTitle && (
+            <p className="text-sm text-red-600">{errors.courseTitle.message}</p>
+          )}
         </div>
         <div>
           <p>Description</p>
@@ -179,13 +207,18 @@ const AddCourse = () => {
             <p>Course Price</p>
             <input
               type="number"
-              onChange={(e) => setCoursePrice(e.target.value)}
-              value={coursePrice}
+              {...register("coursePrice", {
+                required: "Course price is required",
+                min: { value: 0, message: "Price cannot be negative" },
+                valueAsNumber: true,
+              })}
               placeholder="0"
               className="outline-none md:py-2.5 py-2 w-28 px-3 rounded border border-gray-500"
               min={0}
-              required
             />
+            {errors.coursePrice && (
+              <p className="text-sm text-red-600">{errors.coursePrice.message}</p>
+            )}
           </div>
           <div className="flex md:flex-row flex-col items-center gap-3">
             <p>Course Thumbnail</p>
@@ -217,15 +250,21 @@ const AddCourse = () => {
         <div className="flex flex-col gap-1">
           <p>Discount %</p>
           <input
-            onChange={(e) => setDiscount(e.target.value)}
-            value={discount}
+            {...register("discount", {
+              required: "Discount is required",
+              min: { value: 0, message: "Discount cannot be negative" },
+              max: { value: 100, message: "Discount cannot exceed 100%" },
+              valueAsNumber: true,
+            })}
             type="number"
             placeholder="0"
             min={0}
             max={100}
             className="outline-none md:py-2.5 py-2 w-28 px-3 rounded border border-gray-500"
-            required
           />
+          {errors.discount && (
+            <p className="text-sm text-red-600">{errors.discount.message}</p>
+          )}
         </div>
 
         {/* Adding Chapters & Lectures */}
@@ -367,7 +406,7 @@ const AddCourse = () => {
                     rows={3}
                     cols={3}
                     className="mt-1 block w-full  border rounded py-1 px-2"
-                    value={lectureDetails.lectuerNotes}
+                    value={lectureDetails.lectureNotes}
                     onChange={(e) =>
                       setLectureDetails({
                         ...lectureDetails,
@@ -411,10 +450,19 @@ const AddCourse = () => {
             </div>
           )}
         </div>
-        <button className="bg-black text-white w-max py-2.5 px-8 rounded my-4 cursor-pointer">
-          Add
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className="bg-black text-white w-max py-2.5 px-8 rounded my-4 cursor-pointer disabled:opacity-60"
+        >
+          {isSubmitting ? "Adding..." : "Add"}
         </button>
       </form>
+      <ChapterDialog
+        isOpen={showChapterDialog}
+        onAdd={addChapter}
+        onClose={() => setShowChapterDialog(false)}
+      />
     </div>
   );
 };
