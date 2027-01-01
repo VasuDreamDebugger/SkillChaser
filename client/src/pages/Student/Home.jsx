@@ -1,19 +1,8 @@
-import React, { useState, useEffect } from "react";
 import Hero from "../../components/Student/Hero";
 import CoursesSection from "../../components/Student/CoursesSection";
 import Footer from "../../components/Student/Footer";
-import { HomePageLoading } from "../../components/Student/LoadingEffects";
 
 const Home = () => {
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsLoading(false);
-    }, 400);
-    return () => clearTimeout(timer);
-  }, []);
-
   const scrollToInput = () => {
     const element = document.getElementById("learning-input");
     if (element) {
@@ -22,10 +11,6 @@ const Home = () => {
       if (textarea) textarea.focus();
     }
   };
-
-  if (isLoading) {
-    return <HomePageLoading />;
-  }
 
   return (
     <div className="flex flex-col items-center w-full min-h-screen bg-white">

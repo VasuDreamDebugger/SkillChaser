@@ -1,23 +1,17 @@
 import React, { useState, useContext, useEffect } from "react";
-import { dummyDashboardData } from "../../assets/assets";
 import { AppContext } from "../../context/AppContext";
 import { DashboardLoading } from "../../components/Student/LoadingEffects";
 import { assets } from "../../assets/assets";
-import axios from "axios";
 import toast from "react-hot-toast";
+import { fetchEducatorDashboard } from "../../api/educatorApi";
 
 const Dashboard = () => {
   const [dashboardData, setDashboardData] = useState(null);
-  const { currency, backendUrl, getToken, isEducator } = useContext(AppContext);
+  const { currency, isEducator } = useContext(AppContext);
 
   const fetchDashboardData = async () => {
     try {
-      const token = await getToken();
-      const { data } = await axios.get(backendUrl + `/api/educator/dashboard`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
+      const { data } = await fetchEducatorDashboard();
       //console.log("Educator dashboard data", data);
       data.success && setDashboardData(data.dashboardData);
     } catch (error) {

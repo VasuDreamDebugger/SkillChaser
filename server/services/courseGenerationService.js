@@ -175,11 +175,6 @@ const normalizeEnvelope = (rawEnvelope, preferences = {}) => {
   // 1. From student preference if provided
   // 2. From AI response schedule.targetDurationDays if valid number > 0
   // 3. Fallback: derived from total sessions or content length
-  const totalSuggestedSessions = chapterPlans.reduce(
-    (sum, cp) => sum + (cp.suggestedSessionCount || 1),
-    0
-  );
-
   const rawAiTargetDuration =
     typeof rawSchedule.targetDurationDays === "number" &&
     rawSchedule.targetDurationDays > 0
@@ -189,7 +184,7 @@ const normalizeEnvelope = (rawEnvelope, preferences = {}) => {
   const targetDurationDays =
     preferences.targetDurationDays ??
     rawAiTargetDuration ??
-    Math.max(7, Math.min(180, totalSuggestedSessions || 30));
+    null;
 
   return {
     course: {

@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useContext } from "react";
-import axios from "axios";
+import React, { useState, useEffect, useContext, useRef } from "react";
 import { toast } from "react-hot-toast";
 import { useClerk, useUser } from "@clerk/clerk-react";
 import { useNavigate } from "react-router-dom";
 import { AppContext } from "../../context/AppContext.js";
 import CoursePreview from "./CoursePreview.jsx";
+import { generateCourse, saveGeneratedCourse } from "../../api/aiCourseApi";
 
 const EXAMPLE_PROMPTS = [
   "Learn JavaScript from beginner to advanced",
@@ -27,8 +27,9 @@ const Hero = () => {
   const [generatedData, setGeneratedData] = useState(null);
   const [errorMessage, setErrorMessage] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const generationControllerRef = useRef(null);
 
-  const { backendUrl, getToken, fetchEnrolledCourses } = useContext(AppContext);
+  const { fetchEnrolledCourses } = useContext(AppContext);
   const { openSignIn } = useClerk();
   const { user } = useUser();
   const navigate = useNavigate();
@@ -46,8 +47,14 @@ const Hero = () => {
     return () => clearInterval(interval);
   }, [isGenerating]);
 
+  useEffect(
+    () => () => generationControllerRef.current?.abort(),
+    []
+  );
+
   const handleGenerate = async (e) => {
     if (e) e.preventDefault();
+    if (isGenerating) return;
     const trimmed = prompt.trim();
 
     if (!trimmed) {
@@ -59,9 +66,13 @@ const Hero = () => {
     setErrorMessage("");
 
     try {
-      const response = await axios.post(`${backendUrl}/api/ai-courses/generate`, {
-        prompt: trimmed,
-      });
+      generationControllerRef.current?.abort();
+      generationControllerRef.current = new AbortController();
+      const response = await generateCourse(
+        trimmed,
+        undefined,
+        generationControllerRef.current.signal
+      );
 
       if (response.data?.success) {
         setGeneratedData({
@@ -75,6 +86,7 @@ const Hero = () => {
         toast.error(msg);
       }
     } catch (error) {
+      if (error.code === "ERR_CANCELED") return;
       console.error("Course Generation Error:", error);
       const msg =
         error.response?.data?.message ||
@@ -100,18 +112,9 @@ const Hero = () => {
 
     setIsSaving(true);
     try {
-      const token = await getToken();
-      const response = await axios.post(
-        `${backendUrl}/api/ai-courses/save`,
-        {
-          course: generatedData.course,
-          schedule: generatedData.schedule,
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
+      const response = await saveGeneratedCourse(
+        generatedData.course,
+        generatedData.schedule
       );
 
       if (response.data?.success) {

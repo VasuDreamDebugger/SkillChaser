@@ -207,6 +207,58 @@ export const getUserCourseProgress = async (req, res) => {
   }
 };
 
+// Get progress for multiple enrolled courses in one request
+export const getUserCourseProgresses = async (req, res) => {
+  try {
+    const auth = req.auth();
+    const { userId } = auth;
+    const { courseIds } = req.body;
+
+    if (!userId) {
+      return res.status(401).json({ success: false, message: "Unauthorized" });
+    }
+
+    if (!Array.isArray(courseIds) || courseIds.length === 0) {
+      return res.json({ success: true, progress: {} });
+    }
+
+    const user = await User.findById(userId).select("enrolledCourses");
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    const enrolledIds = new Set(
+      (user.enrolledCourses || []).map((courseId) => courseId.toString())
+    );
+    const allowedCourseIds = courseIds.filter((courseId) =>
+      enrolledIds.has(courseId.toString())
+    );
+
+    if (allowedCourseIds.length === 0) {
+      return res.json({ success: true, progress: {} });
+    }
+
+    const progressRows = await CourseProgress.find({
+      userId,
+      courseId: { $in: allowedCourseIds },
+    });
+
+    const progress = {};
+    allowedCourseIds.forEach((courseId) => {
+      const row = progressRows.find(
+        (item) => item.courseId.toString() === courseId.toString()
+      );
+      progress[courseId.toString()] = row
+        ? row.lectureCompleted
+        : [];
+    });
+
+    return res.json({ success: true, progress });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 // Add user course rating with enrollment check
 export const addUserRating = async (req, res) => {
   try {

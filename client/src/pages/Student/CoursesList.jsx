@@ -1,10 +1,10 @@
-import React, { useContext, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { AppContext } from "../../context/AppContext";
+import React, { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
+import { loadAllCourses } from "../../store/slices/catalogSlice";
 import CourseCard from "../../components/Student/CourseCard";
 import { assets } from "../../assets/assets";
 import Footer from "../../components/Student/Footer";
-import { CourseListLoading } from "../../components/Student/LoadingEffects";
 
 // Skeleton loader component
 const SkeletonCard = () => (
@@ -28,50 +28,52 @@ const SkeletonCard = () => (
 );
 
 const CoursesList = () => {
-  const { input } = useParams();
-  const { allCourses } = useContext(AppContext);
-  const [courseInput, setCourseInput] = useState("");
-  const [filteredCourses, setFilteredCourses] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [showFullPageLoader, setShowFullPageLoader] = useState(true);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialSearch = searchParams.get("search") || "";
+  const [courseInput, setCourseInput] = useState(initialSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
+  const allCourses = useSelector((state) => state.catalog.courses);
+  const catalogStatus = useSelector((state) => state.catalog.status);
+  const catalogError = useSelector((state) => state.catalog.error);
+  const dispatch = useDispatch();
 
-  const getFilteredCourse = () => {
-    setLoading(true);
-    setTimeout(() => {
-      if (courseInput) {
-        const filtered = allCourses.filter((eachCourse) =>
-          eachCourse.courseTitle
-            .toLowerCase()
-            .includes(courseInput.toLowerCase())
-        );
-        setFilteredCourses(filtered);
+  useEffect(() => {
+    if (catalogStatus === "idle") {
+      dispatch(loadAllCourses());
+    }
+  }, [catalogStatus, dispatch]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(courseInput);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [courseInput]);
+
+  useEffect(() => {
+    setSearchParams((currentParams) => {
+      const nextParams = new URLSearchParams(currentParams);
+      if (debouncedSearch) {
+        nextParams.set("search", debouncedSearch);
       } else {
-        setFilteredCourses(allCourses);
+        nextParams.delete("search");
       }
-      setLoading(false);
-    }, 1500); // 1.5 seconds delay
+      return nextParams;
+    }, { replace: true });
+  }, [debouncedSearch, setSearchParams]);
+
+  const filteredCourses = useMemo(() => {
+    const search = debouncedSearch.trim().toLowerCase();
+    if (!search) return allCourses;
+    return allCourses.filter((course) =>
+      course.courseTitle?.toLowerCase().includes(search)
+    );
+  }, [allCourses, debouncedSearch]);
+
+  const courseInputHandler = (event) => {
+    event.preventDefault();
+    setDebouncedSearch(courseInput);
   };
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setShowFullPageLoader(false);
-      getFilteredCourse();
-    }, 1200);
-    return () => clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    getFilteredCourse();
-  }, [courseInput, allCourses]);
-
-  const courseInputHandler = (e) => {
-    e.preventDefault();
-    getFilteredCourse();
-  };
-
-  if (showFullPageLoader) {
-    return <CourseListLoading />;
-  }
 
   return (
     <>
@@ -126,13 +128,32 @@ const CoursesList = () => {
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 my-20 gap-6 px-2 md:px-20">
-        {loading
+        {catalogStatus === "idle" || catalogStatus === "loading"
           ? Array.from({ length: 6 }).map((_, index) => (
               <SkeletonCard key={index} />
             ))
-          : filteredCourses.map((course, index) => (
-              <CourseCard key={index} course={course} />
-            ))}
+          : catalogStatus === "failed"
+            ? (
+              <div className="col-span-full rounded-xl border border-red-200 bg-red-50 p-6 text-center text-red-700">
+                <p>{catalogError}</p>
+                <button
+                  type="button"
+                  onClick={() => dispatch(loadAllCourses())}
+                  className="mt-2 underline focus-visible:outline focus-visible:outline-2"
+                >
+                  Try again
+                </button>
+              </div>
+            )
+            : filteredCourses.length === 0
+              ? (
+                <div className="col-span-full rounded-xl border border-gray-200 bg-gray-50 p-10 text-center text-gray-600">
+                  No courses match your search.
+                </div>
+              )
+              : filteredCourses.map((course) => (
+                  <CourseCard key={course._id} course={course} />
+                ))}
       </div>
       <Footer />
     </>

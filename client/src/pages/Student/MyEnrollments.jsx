@@ -1,72 +1,49 @@
-import React, { useContext, useEffect, useState } from "react";
+import React, { useContext, useEffect, useMemo } from "react";
 import { AppContext } from "../../context/AppContext";
-import { Link, useNavigate } from "react-router-dom";
 import EnrollmentCard from "../../components/Student/EnrollmentCard";
 import Footer from "../../components/Student/Footer";
 import { MyEnrollmentsLoading } from "../../components/Student/LoadingEffects";
-import axios from "axios";
+import { useDispatch, useSelector } from "react-redux";
+import { loadCourseProgresses } from "../../store/slices/enrollmentSlice";
 
 const MyEnrollments = () => {
   const {
     enrolledCourses,
-    calculateCourseDuration,
-    fetchEnrolledCourses,
-    backendUrl,
-    getToken,
-    userData,
     calculateNoOflectures,
   } = useContext(AppContext);
-  const navigate = useNavigate();
-  const [progressArray, setProgressArray] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  const getCourseProgress = async () => {
-    try {
-      const token = await getToken();
-      const tempProgressArray = await Promise.all(
-        enrolledCourses.map(async (course) => {
-          const response = await axios.post(
-            backendUrl + `/api/user/get-course-progress`,
-            { courseId: course._id },
-            {
-              headers: {
-                Authorization: `Bearer ${token}`,
-              },
-            }
-          );
-          const { data } = response;
-
-          let totalLectures = calculateNoOflectures(course);
-          const lecturesCompleted = data.progressData
-            ? data.progressData.lectureCompleted.length
-            : 0;
-
-          return { totalLectures, lecturesCompleted };
-        })
-      );
-      setProgressArray(tempProgressArray);
-      setIsLoading(false);
-    } catch (error) {
-      console.log("Error fetching course progress:", error);
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (userData) {
-      fetchEnrolledCourses();
-    }
-  }, [userData]);
+  const dispatch = useDispatch();
+  const enrollmentStatus = useSelector((state) => state.enrollment.status);
+  const progressStatus = useSelector(
+    (state) => state.enrollment.progressStatus
+  );
+  const progressByCourseId = useSelector(
+    (state) => state.enrollment.progressByCourseId
+  );
 
   useEffect(() => {
     if (enrolledCourses.length > 0) {
-      getCourseProgress();
-    } else if (userData) {
-      setIsLoading(false);
+      dispatch(
+        loadCourseProgresses(
+          enrolledCourses.map((course) => course._id)
+        )
+      );
     }
-  }, [enrolledCourses]);
+  }, [enrolledCourses, dispatch]);
 
-  if (isLoading && enrolledCourses.length > 0) {
+  const progressArray = useMemo(
+    () =>
+      enrolledCourses.map((course) => ({
+        totalLectures: calculateNoOflectures(course),
+        lecturesCompleted:
+          progressByCourseId[course._id]?.length || 0,
+      })),
+    [enrolledCourses, calculateNoOflectures, progressByCourseId]
+  );
+
+  if (
+    (enrollmentStatus === "loading" ||
+      (enrolledCourses.length > 0 && progressStatus === "loading"))
+  ) {
     return <MyEnrollmentsLoading />;
   }
 
@@ -74,6 +51,12 @@ const MyEnrollments = () => {
     <>
       <div className="md:px-36 px-8 pt-10 mb-50">
         <h1 className="text-2xl font-semibold"> My Enrollments</h1>
+        {enrolledCourses.length === 0 && enrollmentStatus === "succeeded" && (
+          <div className="mt-10 rounded-xl border border-gray-200 bg-gray-50 p-10 text-center text-gray-600">
+            You are not enrolled in any courses yet.
+          </div>
+        )}
+        {enrolledCourses.length > 0 && (
         <table className="md:table-[500px] p-10 table-fixed w-full overflow-hidden border mt-10">
           <thead className="text-gray-900 border-b border-gray-500/2 text-sm text-left max-sm:hidden">
             <tr>
@@ -94,7 +77,7 @@ const MyEnrollments = () => {
           <tbody className="text-gray-700  gap-3 transform transition-all ease-in-out p-4">
             {enrolledCourses.map((course, index) => (
               <EnrollmentCard
-                key={index}
+                key={course._id}
                 progressObj={
                   progressArray[index] || {
                     totalLectures: 0,
@@ -106,6 +89,7 @@ const MyEnrollments = () => {
             ))}
           </tbody>
         </table>
+        )}
       </div>
       <Footer />
     </>

@@ -7,6 +7,7 @@ import {
   userEnrolledCourses,
   updateUserCourseProgress,
   getUserCourseProgress,
+  getUserCourseProgresses,
   addUserRating,
   purchaseCourse,
 } from "../controllers/userController.js";
@@ -31,6 +32,14 @@ const updateProgressSchema = {
 const getProgressSchema = {
   body: z.object({
     courseId: z.string({ required_error: "Course ID is required" }).min(1, "Course ID cannot be empty"),
+  }),
+};
+
+const getProgressesSchema = {
+  body: z.object({
+    courseIds: z
+      .array(z.string({ required_error: "Course ID is required" }).min(1))
+      .max(100),
   }),
 };
 
@@ -61,6 +70,7 @@ userRouter.get("/enrolled-courses", requireAuth(), userEnrolledCourses);
 userRouter.post("/purchase", requireAuth(), validateRequest(purchaseSchema), purchaseCourse);
 userRouter.post("/update-course-progress", requireAuth(), validateRequest(updateProgressSchema), updateUserCourseProgress);
 userRouter.post("/get-course-progress", requireAuth(), validateRequest(getProgressSchema), getUserCourseProgress);
+userRouter.post("/course-progress", requireAuth(), validateRequest(getProgressesSchema), getUserCourseProgresses);
 userRouter.post("/add-rating", requireAuth(), validateRequest(addRatingSchema), addUserRating);
 
 export default userRouter;

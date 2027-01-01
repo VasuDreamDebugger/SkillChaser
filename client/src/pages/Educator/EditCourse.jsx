@@ -2,10 +2,15 @@ import React, { useState, useEffect, useRef, useContext } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import uniqid from "uniqid";
 import Quill from "quill";
+import "quill/dist/quill.snow.css";
 import { assets } from "../../assets/assets";
-import axios from "axios";
 import { AppContext } from "../../context/AppContext";
 import toast from "react-hot-toast";
+import { useForm } from "react-hook-form";
+import ChapterDialog from "../../components/Common/ChapterDialog";
+import ConfirmDialog from "../../components/Common/ConfirmDialog";
+import { fetchCourseById } from "../../api/courseApi";
+import { updateCourse as updateCourseApi } from "../../api/educatorApi";
 
 const initialLectureDetails = {
   lectureTitle: "",
@@ -18,19 +23,31 @@ const initialLectureDetails = {
 const EditCourse = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { backendUrl, getToken, isEducator } = useContext(AppContext);
+  const { isEducator } = useContext(AppContext);
 
   const [isLoading, setIsLoading] = useState(true);
-  const [courseTitle, setCourseTitle] = useState("");
-  const [coursePrice, setCoursePrice] = useState(0);
-  const [discount, setDiscount] = useState(0);
   const [image, setImage] = useState("");
   const [existingThumbnail, setExistingThumbnail] = useState("");
   const [chapters, setChapters] = useState([]);
   
   const [currentChapterId, setCurrentChapterId] = useState(null);
   const [showPopup, setShowPopup] = useState(false);
+  const [showChapterDialog, setShowChapterDialog] = useState(false);
+  const [chapterToDelete, setChapterToDelete] = useState(null);
   const [lectureDetails, setLectureDetails] = useState(initialLectureDetails);
+  const {
+    register,
+    handleSubmit: submitForm,
+    getValues,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    defaultValues: {
+      courseTitle: "",
+      coursePrice: 0,
+      discount: 0,
+    },
+  });
   
   const quillRef = useRef(null);
   const editorRef = useRef(null);
@@ -39,12 +56,14 @@ const EditCourse = () => {
   useEffect(() => {
     const fetchCourseData = async () => {
       try {
-        const { data } = await axios.get(backendUrl + `/api/course/${id}`);
+        const { data } = await fetchCourseById(id);
         if (data.success) {
           const course = data.courseData;
-          setCourseTitle(course.courseTitle || "");
-          setCoursePrice(course.coursePrice || 0);
-          setDiscount(course.discount || 0);
+          reset({
+            courseTitle: course.courseTitle || "",
+            coursePrice: course.coursePrice || 0,
+            discount: course.discount || 0,
+          });
           setExistingThumbnail(course.courseThumbnail || "");
           setChapters(course.courseContent || []);
           
@@ -65,7 +84,7 @@ const EditCourse = () => {
     if (id) {
       fetchCourseData();
     }
-  }, [id, backendUrl]);
+  }, [id, reset]);
 
   // Initiate Quill only Once
   useEffect(() => {
@@ -78,18 +97,7 @@ const EditCourse = () => {
 
   const handleChapter = (action, chapterId) => {
     if (action == "add") {
-      const title = prompt("Enter Chapter Name:");
-      if (title) {
-        const newChapter = {
-          chapterId: uniqid(),
-          chapterTitle: title,
-          chapterContent: [],
-          collapsed: false,
-          chapterOrder:
-            chapters.length > 0 ? chapters.slice(-1)[0].chapterOrder + 1 : 1,
-        };
-        setChapters([...chapters, newChapter]);
-      }
+      setShowChapterDialog(true);
     } else if (action === "remove") {
       setChapters(
         chapters.filter((chapter) => chapter.chapterId !== chapterId)
@@ -125,7 +133,37 @@ const EditCourse = () => {
     setLectureDetails(initialLectureDetails);
   };
 
+  const addChapter = (title) => {
+    const newChapter = {
+      chapterId: uniqid(),
+      chapterTitle: title,
+      chapterContent: [],
+      collapsed: false,
+      chapterOrder:
+        chapters.length > 0 ? chapters.slice(-1)[0].chapterOrder + 1 : 1,
+    };
+    setChapters((current) => [...current, newChapter]);
+    setShowChapterDialog(false);
+  };
+
   const addLecture = () => {
+    if (!lectureDetails.lectureTitle.trim()) {
+      toast.error("Lecture title is required.");
+      return;
+    }
+    if (Number(lectureDetails.lectureDuration) <= 0) {
+      toast.error("Lecture duration must be greater than zero.");
+      return;
+    }
+    if (
+      lectureDetails.lectureUrl &&
+      !/^https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\//i.test(
+        lectureDetails.lectureUrl
+      )
+    ) {
+      toast.error("Enter a valid YouTube URL.");
+      return;
+    }
     setChapters(
       chapters.map((chapter) => {
         if (chapter.chapterId === currentChapterId) {
@@ -146,19 +184,19 @@ const EditCourse = () => {
     resetLectureDetails();
   };
 
-  const handleSubmit = async (e) => {
+  const handleCourseSubmit = async () => {
     try {
-      e.preventDefault();
       if (!isEducator) {
         toast.error("Not authorized");
         return;
       }
+      const values = getValues();
 
       const courseData = {
-        courseTitle,
+        courseTitle: values.courseTitle,
         courseDescription: quillRef.current ? quillRef.current.root.innerHTML : "",
-        coursePrice: Number(coursePrice),
-        discount: Number(discount),
+        coursePrice: Number(values.coursePrice),
+        discount: Number(values.discount),
         courseContent: chapters,
       };
 
@@ -168,17 +206,7 @@ const EditCourse = () => {
         formData.append("image", image);
       }
 
-      const token = await getToken();
-      
-      const { data } = await axios.put(
-        backendUrl + `/api/educator/course/${id}`,
-        formData,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      const { data } = await updateCourseApi(id, formData);
 
       if (data.success) {
         toast.success(data.message || "Course updated successfully");
@@ -187,7 +215,7 @@ const EditCourse = () => {
         toast.error(data.message || "Failed to update course");
       }
     } catch (error) {
-      toast.error(error.message);
+      toast.error(error.normalizedMessage || error.message);
     }
   };
 
@@ -212,7 +240,7 @@ const EditCourse = () => {
       </div>
 
       <form
-        onSubmit={handleSubmit}
+        onSubmit={submitForm(handleCourseSubmit)}
         className="flex flex-col lg:flex-row gap-8 w-full text-gray-500 mb-10"
       >
         {/* Left Column: Basic Details */}
@@ -223,10 +251,14 @@ const EditCourse = () => {
               type="text"
               placeholder="Type here"
               className="outline-none md:py-2.5 py-2 px-3 rounded border border-gray-500"
-              required
-              onChange={(e) => setCourseTitle(e.target.value)}
-              value={courseTitle}
+              {...register("courseTitle", {
+                required: "Course title is required",
+                minLength: { value: 3, message: "Use at least 3 characters" },
+              })}
             />
+            {errors.courseTitle && (
+              <p className="text-sm text-red-600">{errors.courseTitle.message}</p>
+            )}
           </div>
           
           <div className="flex flex-col gap-1">
@@ -239,26 +271,37 @@ const EditCourse = () => {
               <p className="font-medium text-gray-700">Course Price</p>
               <input
                 type="number"
-                onChange={(e) => setCoursePrice(e.target.value)}
-                value={coursePrice}
+                {...register("coursePrice", {
+                  required: "Course price is required",
+                  min: { value: 0, message: "Price cannot be negative" },
+                  valueAsNumber: true,
+                })}
                 placeholder="0"
                 className="outline-none py-2 px-3 rounded border border-gray-500 w-full"
                 min={0}
-                required
               />
+              {errors.coursePrice && (
+                <p className="text-sm text-red-600">{errors.coursePrice.message}</p>
+              )}
             </div>
             <div className="flex flex-col gap-1 w-1/2">
               <p className="font-medium text-gray-700">Discount %</p>
               <input
-                onChange={(e) => setDiscount(e.target.value)}
-                value={discount}
+                {...register("discount", {
+                  required: "Discount is required",
+                  min: { value: 0, message: "Discount cannot be negative" },
+                  max: { value: 100, message: "Discount cannot exceed 100%" },
+                  valueAsNumber: true,
+                })}
                 type="number"
                 placeholder="0"
                 min={0}
                 max={100}
                 className="outline-none py-2 px-3 rounded border border-gray-500 w-full"
-                required
               />
+              {errors.discount && (
+                <p className="text-sm text-red-600">{errors.discount.message}</p>
+              )}
             </div>
           </div>
 
@@ -298,8 +341,8 @@ const EditCourse = () => {
             <p className="text-xs text-gray-400 italic">Upload a new image to replace the current thumbnail.</p>
           </div>
           
-          <button type="submit" className="bg-black text-white py-3 px-8 rounded mt-6 w-full font-medium hover:bg-gray-800 transition">
-            Save Changes
+          <button type="submit" disabled={isSubmitting} className="bg-black text-white py-3 px-8 rounded mt-6 w-full font-medium hover:bg-gray-800 transition disabled:opacity-60">
+            {isSubmitting ? "Saving..." : "Save Changes"}
           </button>
         </div>
 
@@ -354,9 +397,7 @@ const EditCourse = () => {
                         className="cursor-pointer opacity-50 hover:opacity-100 transition"
                         title="Delete Chapter"
                         onClick={() => {
-                          if(window.confirm("Are you sure you want to delete this chapter?")) {
-                            handleChapter("remove", chapter.chapterId);
-                          }
+                          setChapterToDelete(chapter.chapterId);
                         }}
                       />
                     </div>
@@ -518,6 +559,22 @@ const EditCourse = () => {
           </div>
         )}
       </form>
+      <ChapterDialog
+        isOpen={showChapterDialog}
+        onAdd={addChapter}
+        onClose={() => setShowChapterDialog(false)}
+      />
+      <ConfirmDialog
+        isOpen={Boolean(chapterToDelete)}
+        title="Delete chapter?"
+        description="This removes the chapter and its lectures from this course."
+        confirmLabel="Delete"
+        onClose={() => setChapterToDelete(null)}
+        onConfirm={() => {
+          handleChapter("remove", chapterToDelete);
+          setChapterToDelete(null);
+        }}
+      />
     </div>
   );
 };

@@ -1,6 +1,7 @@
-import React, { useContext, useEffect, useState } from "react";
+import React, { useCallback, useContext, useEffect, useState } from "react";
 import { AppContext } from "../../context/AppContext";
-import { useParams } from "react-router-dom";
+import { Link, Navigate, useParams } from "react-router-dom";
+import { useSelector } from "react-redux";
 import { assets } from "../../assets/assets";
 import humanizeDuration from "humanize-duration";
 
@@ -9,7 +10,12 @@ import Rating from "../../components/Student/Rating";
 import { toast } from "react-hot-toast";
 import { PlayerLoading } from "../../components/Student/LoadingEffects";
 import StudyScheduleModal from "../../components/Student/StudyScheduleModal";
-import axios from "axios";
+import {
+  fetchCourseProgress,
+  fetchCourseSchedule,
+  updateCourseProgress,
+  rateCourse,
+} from "../../api/courseApi";
 
 // Helper function to extract YouTube video ID from any full URL
 function getYouTubeVideoId(url) {
@@ -24,12 +30,13 @@ const Player = () => {
   const {
     enrolledCourses,
     calculateChapterTime,
-    backendUrl,
-    getToken,
     userData,
     fetchEnrolledCourses,
   } = useContext(AppContext);
   const { courseId } = useParams();
+  const enrollmentStatus = useSelector(
+    (state) => state.enrollment.status
+  );
   const [courseData, setCourseData] = useState(null);
   const [playerData, setPlayerData] = useState(null);
   const [openSection, setOpenSection] = useState({});
@@ -40,32 +47,31 @@ const Player = () => {
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [scheduleData, setScheduleData] = useState(null);
 
-  const getCourseData = () => {
-    enrolledCourses.map((course) => {
-      if (course._id === courseId) {
-        setCourseData(course);
-        console.log("course data set in player:", course);
-        if (course.schedule) {
-          setScheduleData(course.schedule);
-        } else {
-          axios
-            .get(`${backendUrl}/api/ai-courses/${courseId}/schedule` )
-            .then((res) => {
-              if (res.data?.success && res.data.schedule) {
-                setScheduleData(res.data.schedule);
-              }
-            })
-            .catch(() => {});
-        }
-        course.courseRatings.map((item) => {
-          if (item.userId === userData._id) {
-            setInitialRating(item.rating);
+  const getCourseData = useCallback(() => {
+    const course = enrolledCourses.find((item) => item._id === courseId);
+    setCourseData(course || null);
+    if (!course) {
+      setIsLoading(false);
+      return;
+    }
+
+    if (course.schedule) {
+      setScheduleData(course.schedule);
+    } else {
+      fetchCourseSchedule(courseId)
+        .then((res) => {
+          if (res.data?.success && res.data.schedule) {
+            setScheduleData(res.data.schedule);
           }
-        });
-      }
-    });
+        })
+        .catch(() => {});
+    }
+    const userRating = (course.courseRatings || []).find(
+      (item) => userData && item.userId === userData._id
+    );
+    if (userRating) setInitialRating(userRating.rating);
     setIsLoading(false);
-  };
+  }, [enrolledCourses, courseId, userData]);
 
   const toggleSection = (index) => {
     setOpenSection((prev) => ({
@@ -75,23 +81,17 @@ const Player = () => {
   };
 
   useEffect(() => {
+    if (enrollmentStatus !== "succeeded") return;
     if (enrolledCourses.length > 0) {
       getCourseData();
+    } else {
+      setIsLoading(false);
     }
-  }, [enrolledCourses]);
+  }, [getCourseData, enrolledCourses.length, enrollmentStatus]);
 
   const markLectureAsCompleted = async (lectureId) => {
     try {
-      const token = await getToken();
-      const { data } = await axios.post(
-        backendUrl + "/api/user/update-course-progress",
-        { courseId, lectureId },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      const { data } = await updateCourseProgress(courseId, lectureId);
 
       if (data.success) {
         toast.success(data.message);
@@ -104,18 +104,9 @@ const Player = () => {
     }
   };
 
-  const getCourseProgress = async () => {
+  const getCourseProgress = useCallback(async () => {
     try {
-      const token = await getToken();
-      const { data } = await axios.post(
-        backendUrl + "/api/user/get-course-progress",
-        { courseId },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      const { data } = await fetchCourseProgress(courseId);
       if (data.success) {
         setProgressData(data.progressData);
       } else {
@@ -124,34 +115,80 @@ const Player = () => {
     } catch (error) {
       toast.error(error.message);
     }
-  };
+  }, [courseId]);
 
   const handleRate = async (rating) => {
     try {
-      const token = await getToken();
-      const { data } = await axios.post(
-        backendUrl + "/api/user/add-rating",
-        { courseId, rating },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      const { data } = await rateCourse(courseId, rating);
 
       if (data.success) {
         toast.success(data.message);
         fetchEnrolledCourses();
       }
-    } catch (error) {}
+    } catch (error) {
+      toast.error(error.normalizedMessage || "Unable to submit rating.");
+    }
   };
 
   useEffect(() => {
-    getCourseProgress();
-  }, []);
+    if (courseData) getCourseProgress();
+  }, [courseData, getCourseProgress]);
 
-  if (isLoading) {
+  useEffect(() => {
+    if (!courseData || !progressData || playerData) return;
+    const completed = progressData.lectureCompleted || [];
+
+    for (
+      let chapterIndex = 0;
+      chapterIndex < courseData.courseContent.length;
+      chapterIndex += 1
+    ) {
+      const chapter = courseData.courseContent[chapterIndex];
+      for (
+        let lectureIndex = 0;
+        lectureIndex < chapter.chapterContent.length;
+        lectureIndex += 1
+      ) {
+        const lecture = chapter.chapterContent[lectureIndex];
+        if (!completed.includes(lecture.lectureId)) {
+          setPlayerData({
+            ...lecture,
+            chapter: chapterIndex + 1,
+            lecture: lectureIndex + 1,
+          });
+          setOpenSection({ [chapterIndex]: true });
+          return;
+        }
+      }
+    }
+  }, [courseData, progressData, playerData]);
+
+  if (
+    enrollmentStatus === "idle" ||
+    enrollmentStatus === "loading" ||
+    (isLoading && enrollmentStatus !== "failed")
+  ) {
     return <PlayerLoading />;
+  }
+
+  if (enrollmentStatus === "failed") {
+    return (
+      <main className="mx-auto max-w-xl p-8 text-center" role="alert">
+        <p className="text-gray-700">
+          Your enrolled courses could not be loaded.
+        </p>
+        <Link
+          to="/my-enrollments"
+          className="mt-3 inline-block text-blue-600 underline"
+        >
+          Return to My Enrollments
+        </Link>
+      </main>
+    );
+  }
+
+  if (enrollmentStatus === "succeeded" && !courseData) {
+    return <Navigate to="/my-enrollments" replace />;
   }
 
   return courseData ? (
@@ -224,7 +261,7 @@ const Player = () => {
                             src={
                               progressData &&
                               progressData.lectureCompleted.includes(
-                                lecture.lectureId
+                                lecture.lectureId,
                               )
                                 ? assets.blue_tick_icon
                                 : assets.play_icon
@@ -259,7 +296,7 @@ const Player = () => {
                               <p>
                                 {humanizeDuration(
                                   lecture.lectureDuration * 60 * 1000,
-                                  { units: ["h", "m"] }
+                                  { units: ["h", "m"] },
                                 )}
                               </p>
                             </div>

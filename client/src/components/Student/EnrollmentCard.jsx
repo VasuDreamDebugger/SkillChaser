@@ -2,7 +2,6 @@ import React, { useContext } from "react";
 import { AppContext } from "../../context/AppContext";
 import { useNavigate } from "react-router-dom";
 import { Line } from "rc-progress";
-import axios from "axios";
 
 const EachEnrollemet = (props) => {
   const { calculateCourseDuration } = useContext(AppContext);
@@ -17,7 +16,6 @@ const EachEnrollemet = (props) => {
     totalLectures > 0
       ? Math.floor((lecturesCompleted / totalLectures) * 100)
       : 0;
-  console.log(completionPercentage);
   return (
     <tr
       className="border border-gray-500/80 hover:scale-100  hover:text-xl cursor-pointer"
